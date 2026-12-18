@@ -22,7 +22,7 @@ class Settings(BaseSettings):
 
     qdrant_url: str = "http://127.0.0.1:6333"
     qdrant_api_key: SecretStr | None = None
-    qdrant_score_threshold: float = 0.68
+    qdrant_score_threshold: float = 0.64
 
     frontend_origins: str = ""
 
