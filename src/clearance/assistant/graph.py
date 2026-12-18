@@ -11,6 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from clearance.assistant.answer import (
     SYSTEM_PROMPT,
     ANSWER_RESPONSE_FORMAT,
+    ABSTENTION_TEXT,
+    RESTRICTED_ABSTENTION_TEXT,
     _abstain,
     _build_user_prompt,
     _validated_response,
@@ -19,7 +21,7 @@ from clearance.assistant.schemas import AssistantAnswerResponse
 from clearance.llm.client import generate_completion, generate_text
 from clearance.llm.errors import LLMProviderError
 from clearance.models import User
-from clearance.retrieval.search import search_documents
+from clearance.retrieval.search import has_restricted_matches, search_documents
 from clearance.tools.mcp_server import create_clearance_mcp_server
 
 logger = logging.getLogger(__name__)
@@ -40,6 +42,7 @@ class AssistantState(TypedDict, total=False):
     tool_results: list[dict[str, object]]
     tool_call_count: int
     tool_limit_reached: bool
+    restricted_match: bool
     response: AssistantAnswerResponse
 
 
@@ -83,8 +86,14 @@ def _build_graph(
 ):
     async def retrieve(state: AssistantState) -> dict[str, object]:
         points = await search_documents(state["question"], user, session)
+        restricted_match = False
+        if not points:
+            restricted_match = await has_restricted_matches(
+                state["question"], user, session
+            )
         return {
             "points": points,
+            "restricted_match": restricted_match,
             "messages": [
                 {"role": "system", "content": TOOL_ROUTER_PROMPT},
                 {
@@ -179,9 +188,17 @@ def _build_graph(
             "tool_limit_reached": tool_limit_reached,
         }
 
+    def abstention_response(state: AssistantState) -> AssistantAnswerResponse:
+        message = (
+            RESTRICTED_ABSTENTION_TEXT
+            if state.get("restricted_match")
+            else ABSTENTION_TEXT
+        )
+        return _abstain(state["question"], message)
+
     async def compose(state: AssistantState) -> dict[str, object]:
         if not state.get("points") and not state.get("tool_results"):
-            return {"response": _abstain(state["question"])}
+            return {"response": abstention_response(state)}
         result = await generate_text(
             SYSTEM_PROMPT,
             _build_user_prompt(
@@ -197,10 +214,18 @@ def _build_graph(
             state.get("tool_results", []),
             result.content,
         )
+        if response.abstained and not state.get("restricted_match"):
+            restricted_match = await has_restricted_matches(
+                state["question"], user, session
+            )
+            if restricted_match:
+                response = _abstain(
+                    state["question"], RESTRICTED_ABSTENTION_TEXT
+                )
         return {"response": response}
 
     def abstain(state: AssistantState) -> dict[str, object]:
-        return {"response": _abstain(state["question"])}
+        return {"response": abstention_response(state)}
 
     builder = StateGraph(AssistantState)
     builder.add_node("retrieve", retrieve)

@@ -1,3 +1,4 @@
+from qdrant_client import models
 from qdrant_client.models import ScoredPoint
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -32,5 +33,40 @@ async def search_documents(
         )
 
         return results.points
+    finally:
+        await client.close()
+
+
+async def has_restricted_matches(
+    question: str,
+    user: User,
+    session: AsyncSession,
+    limit: int = 1,
+) -> bool:
+    """Check for a strong active match outside this user's access without
+    returning restricted passage text or metadata to the answer model or caller.
+    """
+    question_vector = embed_texts([question])[0]
+    granted_versions = await get_granted_document_versions(session, user.id)
+    access_filter = build_document_filter(user, granted_versions)
+    client = create_qdrant_client()
+    try:
+        results = await client.query_points(
+            collection_name=settings.qdrant_collection,
+            query=question_vector,
+            query_filter=models.Filter(
+                must=[
+                    models.FieldCondition(
+                        key="status",
+                        match=models.MatchValue(value="active"),
+                    )
+                ],
+                must_not=[access_filter],
+            ),
+            score_threshold=settings.qdrant_score_threshold,
+            limit=limit,
+            with_payload=False,
+        )
+        return bool(results.points)
     finally:
         await client.close()
