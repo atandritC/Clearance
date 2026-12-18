@@ -1,14 +1,11 @@
 import asyncio
-from getpass import getpass
 from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import select
 
-from clearance.config import settings
 from clearance.database import SessionFactory, engine
 from clearance.models import EmployeeLeaveBalance, User
-from clearance.security import hash_password
 
 DEMO_USERS = [
     {
@@ -52,7 +49,6 @@ DEMO_USERS = [
         "role": "executive",
         "department": "Executive Office",
         "is_active": True,
-        "is_admin": True,
     },
 ]
 
@@ -67,22 +63,6 @@ DEMO_LEAVE_BALANCES = {
 
 
 async def main() -> None:
-    if not settings.demo_mode:
-        raise RuntimeError("Demo user setup is only available when DEMO_MODE=true.")
-
-    if settings.demo_user_password is None:
-        password = getpass("Password to use for all local demo users: ")
-        confirmation = getpass("Enter the same password again: ")
-    else:
-        password = settings.demo_user_password.get_secret_value()
-        confirmation = password
-
-    if len(password) < 12:
-        raise ValueError("The demo password must contain at least 12 characters.")
-    if password != confirmation:
-        raise ValueError("The passwords did not match.")
-
-    hashed_password = hash_password(password)
     async with SessionFactory() as session:
         result = await session.scalars(select(User))
         existing_users = {user.email.lower(): user for user in result.all()}
@@ -90,21 +70,15 @@ async def main() -> None:
         for demo_user in DEMO_USERS:
             email = str(demo_user["email"]).lower()
             existing_user = existing_users.get(email)
-            account_data = {
-                **demo_user,
-                "email": email,
-                "hashed_password": hashed_password,
-            }
+            account_data = {**demo_user, "email": email}
             if existing_user is None:
                 session.add(User(**account_data))
                 added += 1
             else:
-                existing_user.hashed_password = hashed_password
                 existing_user.display_name = str(account_data["display_name"])
                 existing_user.role = str(account_data["role"])
                 existing_user.department = str(account_data["department"])
                 existing_user.is_active = bool(account_data["is_active"])
-                existing_user.is_admin = bool(account_data.get("is_admin", False))
         await session.flush()
 
         seeded_users = await session.scalars(select(User))
@@ -124,7 +98,7 @@ async def main() -> None:
                 )
         await session.commit()
 
-        print(f"Added {added} demo users and set passwords for {len(DEMO_USERS)} accounts.")
+        print(f"Added or refreshed {len(DEMO_USERS)} fictional demo identities ({added} new).")
 
     await engine.dispose()
 

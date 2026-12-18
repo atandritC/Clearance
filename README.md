@@ -15,7 +15,7 @@
 
 <br />
 
-> **The idea** &nbsp; Ask questions about a fictional company’s internal knowledge base. Clearance retrieves evidence the signed-in employee is allowed to see, answers with citations, and abstains when it cannot support an answer.
+> **The idea** &nbsp; Ask questions about a fictional company’s internal knowledge base. Clearance retrieves evidence the selected demo identity is allowed to see, answers with citations, and abstains when it cannot support an answer.
 
 ## ◈ Explore
 
@@ -34,15 +34,14 @@ Clearance is a learning project for permission-aware retrieval-augmented generat
 - **Answers with evidence** — responses cite retrieved passages, and citations are checked against the sources returned by search.
 - **Search respects access** — active company documents, same-department documents, and explicitly granted restricted versions are filtered before retrieval results reach the model.
 - **Employee-specific tools** — the assistant can read permitted leave balances and IT tickets. Creating an IT ticket requires `confirm_actions: true` on that request.
-- **Demo and sign-in flows** — use fictional demo identities locally, or authenticate with a password and short-lived bearer token.
-- **Admin grant controls** — administrators can add, list, and revoke access to restricted document versions.
+- **Fictional identity picker** — switch between six demo employees to see how role, department, and document grants change answers. No password sign-in is part of this demo.
 - **Evaluation scripts** — measure retrieval quality and access-boundary behavior on a synthetic question set; optional answer evaluation makes live Groq calls.
 
 > **Synthetic data only:** the company, policies, employees, and records in this repository are fictional. Do not add real company or personal documents.
 
 ## RAG pipeline
 
-Clearance has two connected pipelines. During indexing, the synthetic Markdown corpus is parsed into versioned documents and chunks; metadata is stored in PostgreSQL, while FastEmbed vectors and searchable chunk payloads are stored in Qdrant. At question time, the API loads the employee’s trusted identity and grants, applies those access rules to vector search, then passes only authorized evidence to the assistant. The final response is checked for valid citations and tool results before it is returned.
+Clearance has two connected pipelines. During indexing, the synthetic Markdown corpus is parsed into versioned documents and chunks; metadata is stored in PostgreSQL, while FastEmbed vectors and searchable chunk payloads are stored in Qdrant. At question time, the API loads the selected fictional employee and that profile’s grants, applies those access rules to vector search, then passes only allowed evidence to the assistant. The final response is checked for valid citations and tool results before it is returned.
 
 ```mermaid
 flowchart TB
@@ -81,12 +80,12 @@ flowchart TB
 
 ## Access is part of retrieval
 
-Clearance derives identity from the authenticated account, then applies document visibility rules inside the API. Role, department, and grants supplied by a browser request are not used to construct the access filter. The model only receives passages retrieved for that user.
+Clearance loads a fictional employee selected in the interface, then applies that profile’s role, department, and document grants inside the API. The model only receives passages retrieved for that selected profile. The demo identity header is user controlled, so this demonstrates access-filter behavior and is not real authentication or a security boundary for private data.
 
 ```mermaid
 flowchart LR
   EMP[Employee] --> API[FastAPI]
-  API --> ID[Load active account and grants]
+  API --> ID[Load selected demo identity and grants]
   ID <--> PG[(PostgreSQL)]
   API --> FILTER[Build server-side access filter]
   FILTER --> Q[(Qdrant search)]
@@ -106,12 +105,12 @@ flowchart LR
 |---|---|
 | Active company-wide documents | All active users |
 | Active department documents | Active users in that department |
-| Active restricted document versions | Users with a grant for that exact version; administrators manage grants |
-| Leave balance | The employee; HR managers and administrators can look up another active user |
-| IT ticket list | The signed-in employee |
+| Active restricted document versions | Demo users with a grant for that exact version |
+| Leave balance | The selected employee; HR managers can look up another active user |
+| IT ticket list | The selected demo employee |
 | Create an IT ticket | Only when the request explicitly sets `confirm_actions: true` |
 
-The local `X-Demo-User-ID` flow is a learning shortcut, not production authentication. Demo routes are disabled when `DEMO_MODE` is false.
+The demo identity picker is for demonstrating access rules only. Anyone can switch fictional identities; do not use it to protect real company data.
 
 ## Run the demo locally
 
@@ -123,7 +122,7 @@ The local `X-Demo-User-ID` flow is a learning shortcut, not production authentic
 
 ### Start the full app
 
-1. Create a local environment file and set a database password, Groq key, and private JWT secret of at least 32 characters:
+1. Create a local environment file and set a database password and Groq key:
 
    ```sh
    cp .env.example .env
@@ -145,7 +144,7 @@ The local `X-Demo-User-ID` flow is a learning shortcut, not production authentic
    docker compose exec api uv run --no-sync python scripts/index_knowledge_base.py
    ```
 
-   The seed script asks for one local demo password and stores its Argon2 hash for six fictional accounts. The current corpus has 41 document versions and indexes to 44 searchable chunks. FastEmbed downloads its embedding model on first indexing.
+   The seed script creates six fictional employee profiles and leave balances; no user passwords are needed. The current corpus has 41 document versions and indexes to 44 searchable chunks. FastEmbed downloads its embedding model on first indexing.
 
 4. Open the app and API:
 
@@ -180,7 +179,7 @@ npm ci
 npm run dev
 ```
 
-Vite prints the local URL and forwards `/demo`, `/auth`, and `/api` requests to the API. If you switch from the full Compose app to local API/Vite, stop its `api` and `frontend` services first with `docker compose stop api frontend`.
+Vite prints the local URL and forwards `/demo` requests to the API. If you switch from the full Compose app to local API/Vite, stop its `api` and `frontend` services first with `docker compose stop api frontend`.
 
 ## API at a glance
 
@@ -188,13 +187,9 @@ The interactive reference is available at `/docs` when the API is running.
 
 | Route | Purpose |
 |---|---|
-| `POST /auth/login` | Verify credentials and issue a short-lived bearer token |
-| `GET /auth/me` | Return the active signed-in user |
-| `POST /api/ask` | Ask as the authenticated user |
 | `POST /demo/ask` | Ask using the local demo identity header |
-| `GET /demo/users` | List fictional users when demo mode is enabled |
+| `GET /demo/users` | List the fictional employee profiles |
 | `GET /demo/search?question=...` | Inspect permission-filtered search results |
-| `/api/admin/documents/{id}/versions/{version}/grants` | List, add, or revoke version-specific grants (admin only) |
 | `GET /health` · `GET /ready` | Check API liveness and database readiness |
 
 ## Evaluation
@@ -235,9 +230,9 @@ The public demo uses the fictional corpus only:
 - [Clearance web app](https://clearance-theta-three.vercel.app/)
 - [FastAPI service](https://clearance-api-nine.vercel.app/)
 
-The hosted setup uses Vercel for the frontend and API, Neon for PostgreSQL, and Qdrant Cloud for vectors. For the API project, set `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT=5432`, `POSTGRES_SSL=true`, `POSTGRES_POOLER=true`, `GROQ_API_KEY`, `JWT_SECRET_KEY`, `QDRANT_URL`, `QDRANT_API_KEY`, `DEMO_MODE=true`, and `FRONTEND_ORIGINS` to the exact frontend origin. For the frontend project, set `VITE_API_BASE_URL` to the API origin and `VITE_DEMO_MODE=true`. Values starting with `VITE_` are public browser settings; never put secrets in them.
+The hosted setup uses Vercel for the frontend and API, Neon for PostgreSQL, and Qdrant Cloud for vectors. For the API project, set `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT=5432`, `POSTGRES_SSL=true`, `POSTGRES_POOLER=true`, `GROQ_API_KEY`, `QDRANT_URL`, `QDRANT_API_KEY`, and `FRONTEND_ORIGINS` to the exact frontend origin. For the frontend project, set `VITE_API_BASE_URL` to the API origin. Values starting with `VITE_` are public browser settings; never put secrets in them.
 
-For the one-time hosted data setup, use a private local env file such as `.env.hosted` (ignored by Git) with the hosted database and Qdrant credentials. Point it at Neon's **direct** endpoint and set `POSTGRES_POOLER=false` for migrations. Then run `uv run alembic upgrade head`, `uv run python scripts/seed_demo_users.py`, `uv run python scripts/import_knowledge_metadata.py`, `uv run python scripts/create_qdrant_collection.py`, and `uv run python scripts/index_knowledge_base.py`. See `.env.example`, `vercel.json`, and `frontend/` for the remaining project configuration.
+For the one-time hosted data setup, use a private local env file such as `.env.hosted` (ignored by Git) with the hosted database and Qdrant credentials. Point it at Neon's **direct** endpoint and set `POSTGRES_POOLER=false` for migrations. `alembic upgrade head` also removes the old password/admin fields from the user table. Then run `uv run alembic upgrade head`, `uv run python scripts/seed_demo_users.py`, `uv run python scripts/import_knowledge_metadata.py`, `uv run python scripts/create_qdrant_collection.py`, and `uv run python scripts/index_knowledge_base.py`. See `.env.example`, `vercel.json`, and `frontend/` for the remaining project configuration.
 
 ## Built with
 
@@ -248,7 +243,7 @@ For the one-time hosted data setup, use a private local env file such as `.env.h
 ## Repository map
 
 ```text
-src/clearance/       API, auth, retrieval, assistant workflow, and tools
+src/clearance/       API, demo identity, retrieval, assistant workflow, and tools
 frontend/            Vite web app
 migrations/          Alembic database migrations
 scripts/             Demo setup, indexing, and evaluation commands

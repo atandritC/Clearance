@@ -14,8 +14,6 @@
 .nav-item.active > svg { color: var(--calcite-orange); }
 .active-indicator { display: none; }
 .sidebar-bottom { position: relative; margin-top: auto; }
-.manage-label { margin: 0 0 7px; padding-left: 11px; }
-.manage-nav { display: grid; gap: 5px; margin: 0 0 13px; }
 .privacy-note { display: flex; align-items: flex-start; gap: 9px; padding: 12px 10px 16px; color: var(--muted); font-size: 11px; line-height: 1.45; }
 .privacy-note svg { flex: 0 0 auto; color: var(--calcite-orange); }
 .profile-button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 8px 4px; border: 0; border-top: 1px solid color-mix(in srgb, var(--text) 10%, transparent); background: transparent; color: var(--text); text-align: left; cursor: pointer; }
@@ -29,9 +27,6 @@
 .select-wrap { position: relative; display: block; }
 .select-wrap select { width: 100%; padding: 10px 26px 10px 10px; appearance: none; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font-size: 11px; }
 .select-wrap > svg { position: absolute; top: 10px; right: 8px; pointer-events: none; }
-.signed-in-label { padding: 10px; border-radius: 8px; background: var(--bg); font-size: 12px; }
-.signed-in-label small { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; }
-.menu-action { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 8px; padding: 9px 2px 0; border: 0; border-top: 1px solid var(--border); background: transparent; color: var(--text); font-size: 11px; cursor: pointer; }
 .main-area { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 100vh; margin-left: 264px; }
 .topbar { position: sticky; z-index: 10; top: 0; display: flex; align-items: center; justify-content: space-between; height: 64px; flex: 0 0 64px; padding: 0 36px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--panel) 92%, transparent); backdrop-filter: blur(14px); }
 .topbar-leading, .topbar-actions, .breadcrumbs { display: flex; align-items: center; }
@@ -176,58 +171,8 @@
 .request-main { flex: 1; min-width: 0; }
 .request-card h2 { margin-bottom: 3px; }
 .request-card .status-pill { flex: 0 0 auto; }
-.admin-view { max-width: 900px; }
-.admin-panel { padding: 20px; border: 1px solid var(--border); border-radius: 15px; background: var(--panel); }
-.admin-panel-heading { display: flex; align-items: flex-start; gap: 12px; }
-.admin-panel-icon { display: grid; place-items: center; width: 36px; height: 36px; flex: 0 0 auto; border-radius: 11px; background: var(--orange-soft); color: var(--calcite-orange); }
-.admin-panel-heading h2 { margin: 1px 0 4px; font: 650 15px/1.35 var(--font-heading); }
-.admin-panel-heading p, .admin-toolbar p { color: var(--muted); font-size: 11px; line-height: 1.5; }
-.grant-form { display: grid; grid-template-columns: 1fr .75fr 1fr auto; align-items: end; gap: 10px; margin-top: 21px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
-.grant-form label { display: grid; gap: 6px; color: var(--muted); font-size: 10px; font-weight: 600; }
-.grant-form input { min-width: 0; height: 39px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font-size: 11px; }
-.grant-form .primary-button { height: 39px; white-space: nowrap; }
-.admin-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 18px 0 12px; }
-.admin-toolbar h3 { margin: 0 0 4px; font: 650 12px/1.3 var(--font-heading); }
-.admin-toolbar p { font-size: 10px; }
-.admin-toolbar .secondary-button { min-height: 33px; font-size: 10px; }
-.grant-list { display: grid; }
-.grant-row { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid var(--border); }
-.grant-row .avatar { width: 31px; height: 31px; background: var(--chip); font-size: 9px; }
-.grant-user { display: grid; flex: 1; gap: 3px; }
-.grant-user strong { font-size: 11px; }
-.grant-user small { color: var(--muted); font-size: 9px; }
-.revoke-button { padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--muted); font-size: 10px; cursor: pointer; }
-.revoke-button:hover:not(:disabled) { border-color: #e4aa96; color: #a24730; }
-.revoke-button:disabled, .secondary-button:disabled { opacity: .55; cursor: wait; }
-.grant-empty { display: flex; align-items: center; gap: 9px; padding: 15px 11px; border: 1px dashed var(--border); border-radius: 9px; color: var(--muted); font-size: 10px; }
-.grant-empty svg { color: var(--calcite-orange); }
-.admin-message { margin: 10px 0; padding: 9px 11px; border-radius: 8px; font-size: 10px; }
-.admin-message.error { background: color-mix(in srgb, #f6ddd4 55%, var(--panel)); color: #99432d; }
-.admin-message.success { background: color-mix(in srgb, #dceade 50%, var(--panel)); color: #3f7350; }
-:root[data-theme='dark'] .admin-message.success { color: #a5d1ae; }
-.admin-footnote { display: flex; align-items: center; gap: 7px; margin-top: 11px; color: var(--muted); font-size: 10px; }
-.admin-footnote svg { color: var(--calcite-orange); }
 .mobile-menu, .mobile-close, .mobile-tabbar { display: none; }
 .nav-backdrop { display: none; }
-.modal-backdrop { position: fixed; z-index: 50; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(27, 29, 30, .48); backdrop-filter: blur(5px); }
-.login-modal { position: relative; width: min(100%, 420px); padding: 31px; border: 1px solid var(--border); border-radius: 20px; background: var(--panel); box-shadow: var(--shadow); }
-.modal-close { position: absolute; top: 15px; right: 15px; }
-.modal-mark { width: 38px; height: 38px; margin-bottom: 22px; border-radius: 12px; font-size: 25px; }
-.login-modal .eyebrow { margin-bottom: 8px; }
-.login-modal h2 { margin: 0; font: 700 23px/1.25 var(--font-heading); letter-spacing: -.7px; }
-.modal-description { margin-top: 8px; color: var(--muted); font-size: 12px; line-height: 1.6; }
-.login-form { display: grid; gap: 14px; margin-top: 22px; }
-.login-form label { display: grid; gap: 6px; color: var(--text); font-size: 11px; font-weight: 600; }
-.login-form input { width: 100%; min-height: 42px; padding: 0 11px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg); color: var(--text); font-size: 12px; }
-.login-form input::placeholder { color: var(--soft-muted); }
-.form-error { color: #ae4e36; font-size: 11px; line-height: 1.5; }
-.primary-button { border: 0; background: var(--calcite-orange); color: #3c4044; }
-.primary-button:hover { filter: brightness(.97); }
-.primary-button:disabled { opacity: .6; cursor: wait; }
-.login-submit { width: 100%; min-height: 43px; }
-.modal-footnote { display: flex; align-items: center; gap: 7px; margin-top: 18px; color: var(--muted); font-size: 10px; }
-.modal-footnote svg { color: var(--calcite-orange); }
-
 @media (min-width: 1500px) { .content-area { padding-right: 70px; padding-left: 70px; } }
 
 @media (max-width: 900px) {
@@ -309,11 +254,6 @@
   .request-card { align-items: flex-start; }
   .request-card .status-pill { margin-top: 2px; }
   .empty-state { margin-top: 76px; }
-  .admin-panel { padding: 14px; }
-  .grant-form { grid-template-columns: 1fr 1fr; gap: 10px; }
-  .grant-form .primary-button { grid-column: 1 / -1; }
-  .revoke-button { padding: 6px; font-size: 9px; }
-  .login-modal { padding: 25px 21px; }
   .profile-menu { bottom: 61px; }
 }
 

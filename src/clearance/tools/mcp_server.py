@@ -33,7 +33,6 @@ def can_view_leave_balance(requesting_user: User, target_user_id: int) -> bool:
     return (
         target_user_id == requesting_user.id
         or requesting_user.role == "hr_manager"
-        or requesting_user.is_admin is True
     )
 
 
@@ -45,15 +44,15 @@ def create_clearance_mcp_server(
     server = MCPServer(
         "Clearance HR and IT",
         instructions=(
-            "Tools for the signed-in employee's synthetic HR and IT records. "
+            "Tools for the selected demo employee's synthetic HR and IT records. "
             "The application supplies the employee identity; never ask for a password."
         ),
     )
 
     @server.tool(
         description=(
-            "Read the signed-in employee's remaining annual and sick leave. "
-            "An HR manager or administrator may provide another active employee ID."
+            "Read the selected demo employee's remaining annual and sick leave. "
+            "An HR manager may provide another active employee ID."
         )
     )
     async def get_leave_balance(employee_id: int | None = None) -> LeaveBalanceResult:
@@ -77,7 +76,7 @@ def create_clearance_mcp_server(
 
         @server.tool(
             description=(
-                "Create an IT support ticket for the signed-in employee. "
+                "Create an IT support ticket for the selected demo employee. "
                 "Use a short title, explain the problem, and choose low, normal, or high priority."
             )
         )
@@ -115,7 +114,7 @@ def create_clearance_mcp_server(
                 )
 
     @server.tool(
-        description="List recent IT support tickets created by the signed-in employee."
+        description="List recent IT support tickets created by the selected demo employee."
     )
     async def list_my_it_tickets(limit: int = 5) -> TicketListResult:
         if not 1 <= limit <= 20:

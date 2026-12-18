@@ -2,7 +2,6 @@ import { forwardRef, useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
-const DEMO_MODE_ENABLED = import.meta.env.VITE_DEMO_MODE !== 'false'
 
 const startQuestions = [
   'How do I request time off?',
@@ -23,7 +22,6 @@ const iconPaths = {
   down: <path d="m7 10 5 5 5-5"/>,
   file: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></>,
   shield: <><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></>,
-  logout: <><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></>,
   chevron: <path d="m9 18 6-6-6-6"/>,
 }
 
@@ -52,28 +50,14 @@ function App() {
   const [systemTheme, setSystemTheme] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
   const [users, setUsers] = useState([])
   const [identity, setIdentity] = useState(null)
-  const [mode, setMode] = useState(DEMO_MODE_ENABLED ? 'demo' : 'auth')
-  const [token, setToken] = useState('')
   const [view, setView] = useState('ask')
-  const [adminDocument, setAdminDocument] = useState('HR-005')
-  const [adminVersion, setAdminVersion] = useState('1.0')
-  const [adminUserId, setAdminUserId] = useState('')
-  const [adminGrants, setAdminGrants] = useState([])
-  const [adminBusy, setAdminBusy] = useState(false)
-  const [adminError, setAdminError] = useState('')
-  const [adminSuccess, setAdminSuccess] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
-  const [loginOpen, setLoginOpen] = useState(false)
   const [question, setQuestion] = useState('')
   const [allowTicket, setAllowTicket] = useState(false)
   const [messages, setMessages] = useState([])
   const [busy, setBusy] = useState(false)
   const [bannerError, setBannerError] = useState('')
-  const [loginEmail, setLoginEmail] = useState('')
-  const [loginPassword, setLoginPassword] = useState('')
-  const [loginError, setLoginError] = useState('')
-  const [loginBusy, setLoginBusy] = useState(false)
   const inputRef = useRef(null)
   const chatEndRef = useRef(null)
   const activeTheme = theme === 'system' ? systemTheme : theme
@@ -91,7 +75,6 @@ function App() {
   }, [activeTheme, theme])
 
   useEffect(() => {
-    if (!DEMO_MODE_ENABLED) return
     let alive = true
     apiRequest('/demo/users').then((demoUsers) => {
       if (!alive) return
@@ -139,17 +122,13 @@ function App() {
       return []
     })), [messages])
   const initials = (identity?.display_name || 'C').split(' ').map((part) => part[0]).slice(0, 2).join('').toUpperCase()
-  const pageTitle = view === 'ask' ? 'Ask Clearance' : view === 'sources' ? 'Sources' : view === 'requests' ? 'My requests' : 'Admin console'
+  const pageTitle = view === 'ask' ? 'Ask Clearance' : view === 'sources' ? 'Sources' : 'My requests'
 
   async function submitQuestion(value = question) {
     const clean = value.trim()
     if (clean.length < 3 || busy) return
-    if (mode === 'demo' && !identity) {
+    if (!identity) {
       setBannerError('The demo account list is unavailable. Start the API and try again.')
-      return
-    }
-    if (mode === 'auth' && !token) {
-      setLoginOpen(true)
       return
     }
     const submittedAt = new Date().toISOString()
@@ -159,12 +138,9 @@ function App() {
     setView('ask')
     setMessages((current) => [...current, { question: clean, submittedAt }])
     try {
-      const headers = mode === 'demo'
-        ? { 'X-Demo-User-ID': String(identity.id) }
-        : { Authorization: `Bearer ${token}` }
-      const response = await apiRequest(mode === 'demo' ? '/demo/ask' : '/api/ask', {
+      const response = await apiRequest('/demo/ask', {
         method: 'POST',
-        headers,
+        headers: { 'X-Demo-User-ID': String(identity.id) },
         body: JSON.stringify({ question: clean, confirm_actions: allowTicket }),
       })
       setMessages((current) => current.map((item) => item.submittedAt === submittedAt ? { ...item, response } : item))
@@ -182,103 +158,10 @@ function App() {
     const next = users.find((user) => user.id === Number(userId))
     if (!next) return
     setIdentity(next)
-    setMode('demo')
-    setToken('')
     setMessages([])
     localStorage.setItem('clearance-demo-user', String(next.id))
     setMenuOpen(false)
     setMobileNavOpen(false)
-  }
-
-  async function signIn(event) {
-    event.preventDefault()
-    setLoginBusy(true)
-    setLoginError('')
-    try {
-      const login = await apiRequest('/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
-      })
-      const user = await apiRequest('/auth/me', { headers: { Authorization: `Bearer ${login.access_token}` } })
-      setIdentity(user)
-      setToken(login.access_token)
-      setMode('auth')
-      setMessages([])
-      setLoginPassword('')
-      setLoginOpen(false)
-      setMenuOpen(false)
-      setView('ask')
-    } catch (error) {
-      setLoginError(messageForError(error))
-    } finally {
-      setLoginBusy(false)
-    }
-  }
-
-  function signOut() {
-    setToken('')
-    setMode(DEMO_MODE_ENABLED ? 'demo' : 'auth')
-    setIdentity(DEMO_MODE_ENABLED
-      ? users.find((user) => user.id === Number(localStorage.getItem('clearance-demo-user'))) || users[0] || null
-      : null)
-    setMessages([])
-    setView('ask')
-    setMenuOpen(false)
-  }
-
-  async function loadAdminGrants(event, preserveFeedback = false) {
-    event?.preventDefault()
-    if (!token || !identity?.is_admin) return
-    setAdminBusy(true)
-    setAdminError('')
-    if (!preserveFeedback) setAdminSuccess('')
-    try {
-      const grants = await apiRequest(`/api/admin/documents/${encodeURIComponent(adminDocument)}/versions/${encodeURIComponent(adminVersion)}/grants`, { headers: { Authorization: `Bearer ${token}` } })
-      setAdminGrants(grants)
-    } catch (error) {
-      setAdminError(messageForError(error))
-    } finally {
-      setAdminBusy(false)
-    }
-  }
-
-  async function createGrant(event) {
-    event.preventDefault()
-    if (!token || !identity?.is_admin || !adminUserId) return
-    setAdminBusy(true)
-    setAdminError('')
-    setAdminSuccess('')
-    try {
-      await apiRequest(`/api/admin/documents/${encodeURIComponent(adminDocument)}/versions/${encodeURIComponent(adminVersion)}/grants`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ user_id: Number(adminUserId) }),
-      })
-      setAdminSuccess(`Access granted to user ${adminUserId}.`)
-      setAdminUserId('')
-      await loadAdminGrants(undefined, true)
-    } catch (error) {
-      setAdminError(messageForError(error))
-      setAdminBusy(false)
-    }
-  }
-
-  async function revokeGrant(userId) {
-    if (!token || !identity?.is_admin) return
-    setAdminBusy(true)
-    setAdminError('')
-    setAdminSuccess('')
-    try {
-      await apiRequest(`/api/admin/documents/${encodeURIComponent(adminDocument)}/versions/${encodeURIComponent(adminVersion)}/grants/${userId}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      setAdminSuccess(`Access removed for user ${userId}.`)
-      await loadAdminGrants(undefined, true)
-    } catch (error) {
-      setAdminError(messageForError(error))
-      setAdminBusy(false)
-    }
   }
 
   return <div className="app-shell">
@@ -292,15 +175,13 @@ function App() {
         <NavButton active={view === 'requests'} icon="clock" onClick={() => { setView('requests'); setMobileNavOpen(false) }}>My requests</NavButton>
       </nav>
       <div className="sidebar-bottom">
-        {mode === 'auth' && identity?.is_admin && <><div className="nav-label manage-label">Manage</div><nav className="manage-nav" aria-label="Administration"><NavButton active={view === 'admin'} icon="shield" onClick={() => { setView('admin'); setMobileNavOpen(false); setMenuOpen(false) }}>Admin console</NavButton></nav></>}
-        <div className="privacy-note"><Icon name="shield" size={17} /><span>Your answers follow your account access.</span></div>
-        <button className="profile-button" onClick={() => identity || mode === 'demo' ? setMenuOpen((open) => !open) : setLoginOpen(true)} aria-expanded={menuOpen}>
-          <Avatar initials={initials} /><span className="profile-copy"><strong>{identity?.display_name || (mode === 'auth' ? 'Sign in to Clearance' : 'Connect to Clearance')}</strong><small>{identity?.department || (mode === 'auth' ? 'Use your account to continue' : 'Start the local API')}</small></span><Icon name="down" size={15} />
+        <div className="privacy-note"><Icon name="shield" size={17} /><span>Answers follow this demo identity’s access rules.</span></div>
+        <button className="profile-button" onClick={() => setMenuOpen((open) => !open)} aria-expanded={menuOpen}>
+          <Avatar initials={initials} /><span className="profile-copy"><strong>{identity?.display_name || 'Choose a demo identity'}</strong><small>{identity?.department || 'Select a fictional employee'}</small></span><Icon name="down" size={15} />
         </button>
         {menuOpen && <div className="profile-menu">
-          <div className="menu-heading">{mode === 'demo' ? 'Viewing as' : 'Signed in as'}</div>
-          {mode === 'demo' ? <label className="select-wrap"><span className="sr-only">Choose demo account</span><select value={identity?.id || ''} onChange={(event) => chooseDemo(event.target.value)}>{users.map((user) => <option key={user.id} value={user.id}>{user.display_name} · {user.role.replaceAll('_', ' ')}</option>)}</select><Icon name="down" size={15} /></label> : identity ? <p className="signed-in-label">{identity.display_name}<small>{identity.role?.replaceAll('_', ' ')}</small></p> : <p className="signed-in-label">Sign in to continue</p>}
-          {mode === 'demo' ? <button className="menu-action" onClick={() => { setLoginOpen(true); setMenuOpen(false) }}>Sign in with a password <Icon name="chevron" size={15} /></button> : identity ? <button className="menu-action" onClick={signOut}><Icon name="logout" size={15} /> Sign out</button> : <button className="menu-action" onClick={() => { setLoginOpen(true); setMenuOpen(false) }}>Sign in with a password <Icon name="chevron" size={15} /></button>}
+          <div className="menu-heading">Viewing as</div>
+          <label className="select-wrap"><span className="sr-only">Choose demo account</span><select value={identity?.id || ''} onChange={(event) => chooseDemo(event.target.value)}>{users.map((user) => <option key={user.id} value={user.id}>{user.display_name} · {user.role.replaceAll('_', ' ')}</option>)}</select><Icon name="down" size={15} /></label>
         </div>}
       </div>
     </aside>
@@ -309,7 +190,7 @@ function App() {
     <main className="main-area">
       <header className="topbar">
         <div className="topbar-leading"><button className="icon-button mobile-menu" aria-label="Open menu" onClick={() => setMobileNavOpen(true)}><Icon name="menu" /></button><div className="breadcrumbs"><span>Workspace</span><Icon name="chevron" size={14} /><strong>{pageTitle}</strong></div></div>
-        <div className="topbar-actions">{mode === 'demo' && <span className="demo-badge"><span />Demo account</span>}<button className="icon-button theme-toggle" aria-label={`Switch to ${activeTheme === 'light' ? 'dark' : 'light'} theme`} title={`Using ${theme === 'system' ? 'system' : 'manual'} theme`} onClick={() => setTheme(activeTheme === 'light' ? 'dark' : 'light')}><Icon name={activeTheme === 'light' ? 'moon' : 'sun'} size={18} /></button><button className="top-profile" aria-label="Open account menu" onClick={() => { setMenuOpen((open) => !open); if (window.innerWidth <= 700) setMobileNavOpen(true) }}><Avatar initials={initials} /></button></div>
+        <div className="topbar-actions"><span className="demo-badge"><span />Demo identity</span><button className="icon-button theme-toggle" aria-label={`Switch to ${activeTheme === 'light' ? 'dark' : 'light'} theme`} title={`Using ${theme === 'system' ? 'system' : 'manual'} theme`} onClick={() => setTheme(activeTheme === 'light' ? 'dark' : 'light')}><Icon name={activeTheme === 'light' ? 'moon' : 'sun'} size={18} /></button><button className="top-profile" aria-label="Open account menu" onClick={() => { setMenuOpen((open) => !open); if (window.innerWidth <= 700) setMobileNavOpen(true) }}><Avatar initials={initials} /></button></div>
       </header>
 
       <div className={`content-area ${view === 'ask' ? 'chat-view' : 'section-view'}`}>
@@ -317,16 +198,15 @@ function App() {
           {messages.length === 0 ? <Welcome identity={identity} onAsk={submitQuestion} /> : <Chat messages={messages} busy={busy} endRef={chatEndRef} />}
           {bannerError && <div className="error-banner" role="alert">{bannerError}</div>}
           <Composer ref={inputRef} question={question} setQuestion={setQuestion} busy={busy} allowTicket={allowTicket} setAllowTicket={setAllowTicket} onSubmit={() => submitQuestion()} />
-          <p className="footnote">Clearance uses information your account is allowed to see. Check the cited source for details.</p>
+          <p className="footnote">Clearance uses sources allowed for the selected demo identity. Check each citation for details.</p>
         </>}
         {view === 'sources' && <SourcesView sources={sources} onBack={() => setView('ask')} />}
         {view === 'requests' && <RequestsView results={requests} onAsk={() => setView('ask')} />}
-        {view === 'admin' && identity?.is_admin && <AdminView documentId={adminDocument} setDocumentId={setAdminDocument} version={adminVersion} setVersion={setAdminVersion} userId={adminUserId} setUserId={setAdminUserId} grants={adminGrants} busy={adminBusy} error={adminError} success={adminSuccess} onLoad={loadAdminGrants} onGrant={createGrant} onRevoke={revokeGrant} />}
       </div>
       <nav className="mobile-tabbar" aria-label="Mobile navigation"><NavButton active={view === 'ask'} icon="sparkle" onClick={() => setView('ask')}>Ask</NavButton><NavButton active={view === 'sources'} icon="book" onClick={() => setView('sources')}>Sources</NavButton><NavButton active={view === 'requests'} icon="clock" onClick={() => setView('requests')}>Requests</NavButton></nav>
     </main>
 
-    {loginOpen && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setLoginOpen(false) }}><section className="login-modal" role="dialog" aria-modal="true" aria-labelledby="login-title"><button className="icon-button modal-close" aria-label="Close sign in" onClick={() => setLoginOpen(false)}><Icon name="close" /></button><span className="modal-mark">C</span><p className="eyebrow">Welcome back</p><h2 id="login-title">Sign in to Clearance</h2><p className="modal-description">Use your company account to ask questions with your own access.</p><form className="login-form" onSubmit={signIn}><label>Email address<input type="email" autoComplete="username" required value={loginEmail} onChange={(event) => setLoginEmail(event.target.value)} placeholder="you@company.com" /></label><label>Password<input type="password" autoComplete="current-password" required value={loginPassword} onChange={(event) => setLoginPassword(event.target.value)} placeholder="Your password" /></label>{loginError && <p className="form-error" role="alert">{loginError}</p>}<button className="primary-button login-submit" disabled={loginBusy}>{loginBusy ? <span className="spinner" /> : 'Sign in'}</button></form><p className="modal-footnote"><Icon name="shield" size={15} /> Your session token stays in this browser tab.</p></section></div>}
+
   </div>
 }
 
@@ -374,9 +254,6 @@ function RequestsView({ results, onAsk }) {
   return <section className="library-view"><div className="page-intro"><p className="eyebrow">Your activity</p><h1>My requests</h1><p>IT requests created or looked up through Clearance.</p></div>{results.length ? <div className="request-list">{results.map((result) => <article className="request-card" key={result.result_id}><div className="request-icon"><Icon name="clock" size={18}/></div><div className="request-main"><span className="doc-id">{result.ticket_number || 'Recent IT request'}</span><h2>{result.title || result.question}</h2><p>{result.description || `Opened through your Clearance session · ${result.priority || 'standard'} priority`}</p></div><span className={`status-pill status-${result.status || 'open'}`}>{result.status || 'open'}</span></article>)}</div> : <EmptyState icon="clock" title="No requests in this session" description="Ask Clearance to show your recent tickets or create an IT request. Ticket creation requires your confirmation." action="Ask Clearance" onAction={onAsk}/>}</section>
 }
 
-function AdminView({ documentId, setDocumentId, version, setVersion, userId, setUserId, grants, busy, error, success, onLoad, onGrant, onRevoke }) {
-  return <section className="library-view admin-view"><div className="page-intro"><p className="eyebrow">Manage access</p><h1>Admin console</h1><p>Grant or remove access to an active restricted document version.</p></div><div className="admin-panel"><div className="admin-panel-heading"><span className="admin-panel-icon"><Icon name="shield" size={18}/></span><div><h2>Restricted document access</h2><p>Each grant is limited to one person and one document version.</p></div></div><form className="grant-form" onSubmit={onGrant}><label>Document ID<input required value={documentId} onChange={(event) => setDocumentId(event.target.value.trim().toUpperCase())} placeholder="HR-005"/></label><label>Version<input required value={version} onChange={(event) => setVersion(event.target.value)} placeholder="1.0"/></label><label>User ID<input required type="number" min="1" step="1" value={userId} onChange={(event) => setUserId(event.target.value)} placeholder="Enter employee ID"/></label><button className="primary-button" disabled={busy || !documentId || !version || !userId}>{busy ? <span className="spinner"/> : <Icon name="plus" size={16}/>} Grant access</button></form><div className="admin-toolbar"><div><h3>Current grants</h3><p>{documentId} · Version {version}</p></div><button className="secondary-button" disabled={busy} onClick={onLoad}>{busy ? <span className="spinner"/> : 'Refresh list'}</button></div>{error && <p className="admin-message error" role="alert">{error}</p>}{success && <p className="admin-message success" role="status">{success}</p>}{grants.length ? <div className="grant-list">{grants.map((grant) => <div className="grant-row" key={`${grant.user_id}-${grant.document_id}-${grant.version}`}><Avatar initials={`#${grant.user_id}`}/><div className="grant-user"><strong>User {grant.user_id}</strong><small>Granted {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(grant.granted_at))}</small></div><button className="revoke-button" disabled={busy} onClick={() => onRevoke(grant.user_id)}>Remove access</button></div>)}</div> : <div className="grant-empty"><Icon name="shield" size={18}/><span>No grants loaded yet. Select a document version and refresh the list.</span></div>}</div><p className="admin-footnote"><Icon name="shield" size={15}/> The server checks your admin access for every change.</p></section>
-}
 
 function EmptyState({ icon, title, description, action, onAction }) {
   return <div className="empty-state"><span className="empty-icon"><Icon name={icon} size={22}/></span><h2>{title}</h2><p>{description}</p><button className="secondary-button" onClick={onAction}>{action}<Icon name="chevron" size={15}/></button></div>
